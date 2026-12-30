@@ -31,6 +31,9 @@ linters:
       template: "SPDX-License-Identifier: Apache-2.0"
   exclusions:
     generated: strict
+    rules:
+      - path: ^internal/provideracceptance/(acceptance|oidcstub)_test\.go$
+        linters: [goheader]
 
 formatters:
   enable:
