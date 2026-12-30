@@ -240,15 +240,15 @@ func (p *person) visit(t *testing.T, page, landing string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, page, nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("OIDC redirect request failed")
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("OIDC redirect request failed")
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if got := resp.Header.Get("Location"); resp.StatusCode != http.StatusSeeOther || got != landing {
-		t.Fatalf("back from the provider = %d to %q, want %q", resp.StatusCode, got, landing)
+		t.Fatalf("unexpected OIDC redirect (status %d)", resp.StatusCode)
 	}
 }
 
