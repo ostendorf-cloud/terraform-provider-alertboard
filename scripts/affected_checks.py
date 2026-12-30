@@ -31,6 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ALWAYS = "always"
+REQUIRED_JOBS = {"provider-acceptance", "release-build"}
 # The branch of the release pull request, which release-me opens.
 RELEASE_BRANCH = "release-me/main"
 
@@ -86,6 +87,9 @@ def load_map(root: Path) -> dict[str, list[str]]:
             raise MapError(f"{file.name}: must be an object of lists of strings")
         for key, patterns in data.items():
             merged.setdefault(key, []).extend(patterns)
+    missing = REQUIRED_JOBS.difference(merged)
+    if missing:
+        raise MapError(f"missing jobs: {', '.join(sorted(missing))}")
     return merged
 
 

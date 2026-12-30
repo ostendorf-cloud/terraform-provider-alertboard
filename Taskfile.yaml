@@ -85,6 +85,7 @@ tasks:
     cmds:
       - 'actionlint'
       - 'shellcheck scripts/*.sh'
+      - 'python -B -m unittest discover -s tests'
 
   check:provider-acceptance:
     desc: Check provider acceptance
