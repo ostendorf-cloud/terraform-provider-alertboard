@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+initial-version: 0.1.0
+bump-minor-pre-major: true
+changelog-source: squash
+signoff: Simon Ostendorf <github@simon-ostendorf.de>
+github-release-draft-until-assets-attach: true
+labels:
+  prerelease:
+    alpha: false
+    beta: false
+    rc: false

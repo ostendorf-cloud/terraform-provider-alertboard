@@ -1,0 +1,8 @@
+[license]
+exclude = [
+    "internal/provideracceptance/acceptance_test.go",
+    "internal/provideracceptance/oidcstub_test.go",
+]
+
+[spelling]
+exclude = ["go.sum", "mise.lock", "CHANGELOG.md"]

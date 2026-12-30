@@ -1,0 +1,14 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>ostendorf-cloud/skills//renovate/default"],
+  "mise": {"enabled": true},
+  "github-actions": {"enabled": true},
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/provideracceptance/acceptance_test\\.go$/"],
+      "matchStrings": ["\"(?<depName>(?:ghcr|docker)\\.io/[^:]+):(?<currentValue>[^@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

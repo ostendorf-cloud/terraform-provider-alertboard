@@ -1,0 +1,24 @@
+{
+  "always": [
+    "Taskfile.yaml",
+    "mise.toml",
+    "mise.lock",
+    ".github/**",
+    "scripts/**",
+    "go.*",
+    "**/*.go",
+    "examples/**",
+    "docs/**",
+    "LICENSE",
+    ".golangci.yaml",
+    ".goreleaser.yaml",
+    "oapi-codegen.yaml",
+    "release-me.yaml"
+  ],
+  "provider-acceptance": [
+    "internal/**"
+  ],
+  "release-build": [
+    "cmd/**"
+  ]
+}
