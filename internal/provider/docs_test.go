@@ -147,3 +147,15 @@ func TestDocs(t *testing.T) {
 			"examples/data-sources/"+m.TypeName+"/data-source.tf")
 	}
 }
+
+func TestReadmeExample(t *testing.T) {
+	t.Parallel()
+	want := strings.Join([]string{
+		read(t, "examples/provider/provider.tf"),
+		read(t, "examples/resources/alertboard_source/resource.tf"),
+		read(t, "examples/resources/alertboard_heartbeat/resource.tf"),
+	}, "\n")
+	if !strings.Contains(read(t, "README.md"), "```terraform\n"+want+"```") {
+		t.Error("README.md must show the provider, source and Heartbeat examples in one Terraform block")
+	}
+}
