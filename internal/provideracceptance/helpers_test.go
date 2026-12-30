@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,7 +74,7 @@ func TestEngineCleanup(t *testing.T) {
 	}
 	t.Setenv("ENGINE", path)
 	t.Setenv("ARGS", log)
-	t.Run("launch", func(t *testing.T) { launch(t, map[string]string{"API_DATABASE_URL": "private"}, apiImage, "serve") })
+	t.Run("launch", func(t *testing.T) { launch(t, map[string]string{"API_DATABASE_URL": "private"}, "serve") })
 	data, err := os.ReadFile(log) //nolint:gosec // Private temporary log of the fake engine.
 	if err != nil {
 		t.Fatal(err)
@@ -81,5 +82,36 @@ func TestEngineCleanup(t *testing.T) {
 	fields := strings.Fields(string(data))
 	if len(fields) < 3 || string(data) != fmt.Sprintf("run --name %s --network host -d -e API_DATABASE_URL %s serve\nrm -fv %s\n", fields[2], apiImage, fields[2]) {
 		t.Fatal("unexpected engine arguments")
+	}
+}
+
+func TestEngineCleanupFailure(t *testing.T) {
+	if os.Getenv("TEST_CLEANUP_FAILURE") == "1" {
+		for range 2 {
+			launch(t, map[string]string{"API_DATABASE_URL": "private-value"}, "serve")
+		}
+		return
+	}
+
+	enginePath := filepath.Join(t.TempDir(), "engine")
+	script := `#!/bin/sh
+case "$1" in
+  run) exit 0 ;;
+  rm) echo private-value >&2; exit 1 ;;
+  *) exit 2 ;;
+esac
+`
+	if err := os.WriteFile(enginePath, []byte(script), 0o700); err != nil { //nolint:gosec // The fake engine must be executable.
+		t.Fatal(err)
+	}
+	t.Setenv("ENGINE", enginePath)
+	t.Setenv("TEST_CLEANUP_FAILURE", "1")
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestEngineCleanupFailure$") //nolint:gosec // Run this test binary to observe a failing cleanup.
+	output, err := cmd.CombinedOutput()
+	if strings.Contains(string(output), "private-value") {
+		t.Fatal("cleanup exposed credentials")
+	}
+	if err == nil || strings.Count(string(output), "remove acceptance-") != 2 {
+		t.Fatal("expected both removal failures in the test result")
 	}
 }

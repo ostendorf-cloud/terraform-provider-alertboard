@@ -74,7 +74,6 @@ func startIssuer(t *testing.T, api string) string {
 	return server.URL
 }
 
-// startServer builds the server, migrates a new database and serves until the test ends.
 const (
 	apiImage      = "ghcr.io/ostendorf-cloud/alert-board-api:0.7.0@sha256:0075596097f6c2f2a637568afe2dd4042d050ff8460b36a87709d26a0c1b301b"
 	postgresImage = "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"
@@ -90,20 +89,21 @@ func engine(ctx context.Context, env map[string]string, args ...string) error {
 	return cmd.Run()
 }
 
-func cleanup(name string) func() {
-	return func() {
+func registerCleanup(t *testing.T, name string) {
+	t.Helper()
+	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := engine(ctx, nil, "rm", "-fv", name); err != nil {
-			fmt.Fprintln(os.Stderr, "remove", name, err)
+			t.Errorf("remove %s: %v", name, err)
 		}
-	}
+	})
 }
 
-func launch(t *testing.T, env map[string]string, image string, command ...string) {
+func launch(t *testing.T, env map[string]string, command ...string) {
 	t.Helper()
 	name := "acceptance-" + uuid.NewString()
-	t.Cleanup(cleanup(name))
+	registerCleanup(t, name)
 	args := []string{"run", "--name", name, "--network", "host"}
 	if !slices.Contains(command, "migrate") {
 		args = append(args, "-d")
@@ -111,11 +111,11 @@ func launch(t *testing.T, env map[string]string, image string, command ...string
 	for key := range env {
 		args = append(args, "-e", key)
 	}
-	args = append(args, image)
+	args = append(args, apiImage)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	if err := engine(ctx, env, append(args, command...)...); err != nil {
-		t.Fatalf("start %s %v: %v", image, command, err)
+		t.Fatalf("start %s %v: %v", apiImage, command, err)
 	}
 }
 
@@ -146,7 +146,7 @@ func startServer(t *testing.T, address string, extra map[string]string) {
 
 	owner, runtime := rand.Text(), rand.Text()
 	name := "db-" + uuid.NewString()
-	t.Cleanup(cleanup(name))
+	registerCleanup(t, name)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	if err := engine(ctx, map[string]string{"POSTGRES_PASSWORD": owner}, "run", "--name", name, "-d", "-p", dbAddress+":5432", "-e", "POSTGRES_USER=alertboard", "-e", "POSTGRES_PASSWORD", postgresImage); err != nil {
@@ -169,9 +169,9 @@ func startServer(t *testing.T, address string, extra map[string]string) {
 	maps.Copy(env, extra)
 	migrate := databaseEnv(dbAddress, "alertboard", owner)
 	maps.Copy(migrate, env)
-	launch(t, migrate, apiImage, "migrate")
+	launch(t, migrate, "migrate")
 	maps.Copy(env, databaseEnv(dbAddress, "board_runtime", runtime))
-	launch(t, env, apiImage, "serve")
+	launch(t, env, "serve")
 	if err := wait(ctx, func(c context.Context) bool {
 		req, err := http.NewRequestWithContext(c, http.MethodGet, "http://"+address+"/readyz", nil)
 		if err != nil {
