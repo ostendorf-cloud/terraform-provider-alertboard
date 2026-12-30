@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+name: release
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ fromJSON(steps.plan.outputs.components).main.tag }}
+      sha: ${{ fromJSON(steps.plan.outputs.components).main.sha }}
+      draft: ${{ fromJSON(steps.plan.outputs.components).main.draft }}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GH_APP_RELEASE_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_RELEASE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        uses: ostendorf-cloud/release-me/action@31c343f7285a2d2bce3dad54a92ad8e689c20c41 # v0.10.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+  assets:
+    needs: release
+    if: needs.release.outputs.tag != '' && needs.release.outputs.draft == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    outputs:
+      armor: ${{ steps.sign.outputs.armor }}
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      SHA: ${{ needs.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GH_APP_RELEASE_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_RELEASE_PRIVATE_KEY }}
+          permission-contents: write
+      - id: guard
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash scripts/draft.sh
+      - if: steps.guard.outputs.draft == 'true'
+        run: |
+          GORELEASER_CURRENT_TAG="$TAG" goreleaser release --clean --skip=publish
+          python scripts/assets.py pack "$TAG" assets
+          sums="assets/terraform-provider-alertboard_${TAG#v}_SHA256SUMS"
+          cosign sign-blob -y --bundle "$sums.sigstore.json" "$sums"
+      - id: sign
+        if: steps.guard.outputs.draft == 'true'
+        env:
+          ALERTBOARD_GPG_PRIVATE_KEY: ${{ secrets.ALERTBOARD_GPG_PRIVATE_KEY }}
+          ALERTBOARD_GPG_PASSPHRASE: ${{ secrets.ALERTBOARD_GPG_PASSPHRASE }}
+          ALERTBOARD_GPG_FINGERPRINT: ${{ vars.ALERTBOARD_GPG_FINGERPRINT }}
+        run: |
+          bash scripts/sign.sh sign assets "$TAG" "$RUNNER_TEMP/public.asc"
+          echo "armor=$(base64 -w0 "$RUNNER_TEMP/public.asc")" >> "$GITHUB_OUTPUT"
+      - if: steps.guard.outputs.draft == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-path: |
+            assets/*.zip
+            assets/*_SHA256SUMS
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" assets/* --clobber
+
+  publish:
+    needs: [release, assets]
+    if: needs.assets.outputs.armor != ''
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      SHA: ${{ needs.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GH_APP_RELEASE_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_RELEASE_PRIVATE_KEY }}
+          permission-contents: write
+      - id: guard
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash scripts/draft.sh
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh release download "$TAG" --dir assets
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          ARMOR: ${{ needs.assets.outputs.armor }}
+          ALERTBOARD_GPG_FINGERPRINT: ${{ vars.ALERTBOARD_GPG_FINGERPRINT }}
+        run: |
+          base64 -d <<< "$ARMOR" > "$RUNNER_TEMP/public.asc"
+          bash scripts/verify.sh assets "$TAG" "$RUNNER_TEMP/public.asc"
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release edit "$TAG" --draft=false

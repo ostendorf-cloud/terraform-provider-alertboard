@@ -1,0 +1,7 @@
+Alert Board OpenTofu provider
+Adapted from https://github.com/ostendorf-cloud/alert-board.
+
+The upstream NOTICE places terraform-provider-alertboard/ under Apache License 2.0 (LICENSE).
+These two test files retain Elastic License 2.0 (LICENSE.Elastic-2.0):
+internal/provideracceptance/acceptance_test.go
+internal/provideracceptance/oidcstub_test.go
