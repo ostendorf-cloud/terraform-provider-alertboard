@@ -36,11 +36,13 @@ The provider connects OpenTofu to one [Alert Board](https://github.com/ostendorf
 | --- | --- |
 | OpenTofu | 1.11 or later for write-only arguments |
 | Terraform | 1.11 or later for write-only arguments. The acceptance suite runs on OpenTofu. |
-| Alert Board | 0.7.0 matches the API schema and acceptance tests. |
+| Alert Board | 0.8.0 matches the API schema and acceptance tests. |
 
 ## 📦 Install
 
 OpenTofu resolves `ostendorf-cloud/alertboard` from the [OpenTofu Registry](https://registry.opentofu.org/ostendorf-cloud/alertboard). Once the registry lists version `0.1.0`, save the following configuration as `main.tf` in an empty directory. Replace the API address and organization ID with your own.
+
+Provider 0.1.0 predates Opsgenie support. With that version, omit the `truenas_token` variable, the `truenas` resource and the `TF_VAR_truenas_token` export below. To use TrueNAS, update the version pin to a release that supports `opsgenie`.
 
 ```terraform
 terraform {
@@ -76,6 +78,21 @@ resource "alertboard_source" "cluster" {
   token_wo_version = 1
 }
 
+variable "truenas_token" {
+  description = "Token for TrueNAS with the abs_ prefix and 43 random characters"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
+resource "alertboard_source" "truenas" {
+  name = "TrueNAS"
+  kind = "opsgenie"
+
+  token_wo         = var.truenas_token
+  token_wo_version = 1
+}
+
 variable "ping_token" {
   description = "Secret of the ping address: abp_ and 43 random characters"
   type        = string
@@ -95,16 +112,17 @@ resource "alertboard_heartbeat" "backup" {
 
 ## 🚀 Quick start
 
-On **API tokens** in Alert Board, create a token with **Manage sources, Heartbeats and channels** access. Set `ALERTBOARD_TOKEN` to that token in your shell. Generate the two resource tokens once with OpenSSL.
+On **API tokens** in Alert Board, create a token with **Manage sources, Heartbeats and channels** access. Set `ALERTBOARD_TOKEN` to that token in your shell. Generate the three resource tokens once with OpenSSL.
 
 ```sh
 export TF_VAR_source_token="abs_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+export TF_VAR_truenas_token="abs_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
 export TF_VAR_ping_token="abp_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
 tofu init
 tofu apply
 ```
 
-Review the plan for two new resources before you confirm. Keep both tokens in a secret manager for later runs. To rotate either token, change its value and increment its resource’s `token_wo_version`.
+Review the plan for three new resources (two with 0.1.0) before you confirm. Keep the tokens in a secret manager for later runs. To rotate a token, change its value and increment its resource’s `token_wo_version`.
 
 ## 📚 Resources and data sources
 

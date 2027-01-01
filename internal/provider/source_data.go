@@ -27,19 +27,17 @@ type sourceDataModel struct {
 	CreatedAt       types.String `tfsdk:"created_at"`
 }
 
-// Metadata implements datasource.DataSource.
 func (d *sourceData) Metadata(_ context.Context, _ datasource.MetadataRequest, resp *datasource.MetadataResponse) {
 	resp.TypeName = typeName + "_source"
 }
 
-// Schema implements datasource.DataSource.
 func (d *sourceData) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reads a source by its ID or its name.",
 		Attributes: withLookup("source", map[string]schema.Attribute{
-			"kind":              text("Program that delivers, alertmanager or uptime_kuma."),
+			"kind":              text("Alert format, alertmanager, uptime_kuma or opsgenie."),
 			"notify":            flag("Whether alerts of the source send messages."),
-			"stale_after_hours": number("Hours after which an alert that is not repeated ends as stale."),
+			"stale_after_hours": number("Hours before an Alertmanager alert goes stale without a repeat. Uptime Kuma monitors and Opsgenie alerts never go stale."),
 			"intake_url":        text("Address that the source delivers to."),
 			"last_delivery_at":  text("Time of the last delivery. Null while the source never delivered."),
 			"secret_set":        flag("Whether a token is stored."),
@@ -49,7 +47,6 @@ func (d *sourceData) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 	}
 }
 
-// Read implements datasource.DataSource.
 func (d *sourceData) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	var m sourceDataModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)

@@ -32,9 +32,9 @@ output "cluster_intake_url" {
 
 - `created_at` (String) Time of the creation.
 - `intake_url` (String) Address that the source delivers to.
-- `kind` (String) Program that delivers, `alertmanager` or `uptime_kuma`.
+- `kind` (String) Alert format, `alertmanager`, `uptime_kuma` or `opsgenie`.
 - `last_delivery_at` (String) Time of the last delivery. Null while the source never delivered.
 - `notify` (Boolean) Whether alerts of the source send messages.
 - `secret_renewed_at` (String) Time when the token was last replaced. Null when no replacement is known.
 - `secret_set` (Boolean) Whether a token is stored.
-- `stale_after_hours` (Number) Hours after which an alert that is not repeated ends as stale.
+- `stale_after_hours` (Number) Hours before an Alertmanager alert goes stale without a repeat. Uptime Kuma monitors and Opsgenie alerts never go stale.

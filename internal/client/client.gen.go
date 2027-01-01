@@ -31,6 +31,27 @@ func (e ChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for DefaultSeverity.
+const (
+	DefaultSeverityCritical DefaultSeverity = "critical"
+	DefaultSeverityInfo     DefaultSeverity = "info"
+	DefaultSeverityWarning  DefaultSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the DefaultSeverity enum.
+func (e DefaultSeverity) Valid() bool {
+	switch e {
+	case DefaultSeverityCritical:
+		return true
+	case DefaultSeverityInfo:
+		return true
+	case DefaultSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HeartbeatState.
 const (
 	Down    HeartbeatState = "down"
@@ -157,6 +178,7 @@ func (e ProblemReason) Valid() bool {
 // Defines values for SourceKind.
 const (
 	Alertmanager SourceKind = "alertmanager"
+	Opsgenie     SourceKind = "opsgenie"
 	UptimeKuma   SourceKind = "uptime_kuma"
 )
 
@@ -164,6 +186,8 @@ const (
 func (e SourceKind) Valid() bool {
 	switch e {
 	case Alertmanager:
+		return true
+	case Opsgenie:
 		return true
 	case UptimeKuma:
 		return true
@@ -257,6 +281,11 @@ type ChannelUpdate struct {
 	// Name Example: Production cluster
 	Name *string `json:"name,omitempty"`
 }
+
+// DefaultSeverity Only for Opsgenie sources. Defaults to warning on creation. Omit on update to keep the current value.
+//
+// Example: warning
+type DefaultSeverity string
 
 // Heartbeat defines model for Heartbeat.
 type Heartbeat struct {
@@ -428,10 +457,15 @@ type Source struct {
 	// CreatedAt Example: 2026-01-01T10:00:00Z
 	CreatedAt time.Time `json:"created_at"`
 
+	// DefaultSeverity Only for Opsgenie sources. Defaults to warning on creation. Omit on update to keep the current value.
+	//
+	// Example: warning
+	DefaultSeverity *DefaultSeverity `json:"default_severity,omitempty"`
+
 	// Id Example: 0199f3a2-7c10-7b3e-9d52-3f6a1c2b4d5e
 	Id openapi_types.UUID `json:"id"`
 
-	// IntakeUrl Where the source delivers.
+	// IntakeUrl For Opsgenie use this API URL as supplied. The sender appends /v2/alerts.
 	//
 	// Example: https://api.example.com/v1/intake/alertmanager
 	IntakeUrl string `json:"intake_url"`
@@ -464,12 +498,17 @@ type Source struct {
 	// Example: true
 	SecretSet bool `json:"secret_set"`
 
-	// StaleAfterHours An alert that is not repeated for this long ends as stale. Monitors of Uptime Kuma never go stale.
+	// StaleAfterHours An alert that is not repeated for this long ends as stale. Uptime Kuma monitors and Opsgenie alerts never time out.
 	StaleAfterHours int `json:"stale_after_hours"`
 }
 
 // SourceCreate defines model for SourceCreate.
 type SourceCreate struct {
+	// DefaultSeverity Only for Opsgenie sources. Defaults to warning on creation. Omit on update to keep the current value.
+	//
+	// Example: warning
+	DefaultSeverity *DefaultSeverity `json:"default_severity,omitempty"`
+
 	// Kind Which program delivers.
 	//
 	// Example: alertmanager
@@ -510,7 +549,7 @@ type SourceList struct {
 type SourceSecret struct {
 	Source Source `json:"source"`
 
-	// Token The bearer token of the source. Shown only this once.
+	// Token The source token. Use GenieKey for Opsgenie and Bearer for other sources. Shown only this once.
 	//
 	// Example: abs_example-only-not-a-real-token
 	Token string `json:"token"`
@@ -529,6 +568,11 @@ type SourceTokenReplace struct {
 
 // SourceUpdate defines model for SourceUpdate.
 type SourceUpdate struct {
+	// DefaultSeverity Only for Opsgenie sources. Defaults to warning on creation. Omit on update to keep the current value.
+	//
+	// Example: warning
+	DefaultSeverity *DefaultSeverity `json:"default_severity,omitempty"`
+
 	// Name Example: Production cluster
 	Name *string `json:"name,omitempty"`
 

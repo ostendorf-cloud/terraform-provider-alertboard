@@ -6,7 +6,7 @@ description: |-
 
 # alertboard_source (Resource)
 
-A system that pushes its alerts to Alert Board: an Alertmanager or an Uptime Kuma.
+A system that pushes its alerts to Alert Board.
 
 ## Example
 
@@ -26,13 +26,30 @@ resource "alertboard_source" "cluster" {
   token_wo         = var.source_token
   token_wo_version = 1
 }
+
+variable "truenas_token" {
+  description = "Token for TrueNAS with the abs_ prefix and 43 random characters"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
+resource "alertboard_source" "truenas" {
+  name = "TrueNAS"
+  kind = "opsgenie"
+
+  token_wo         = var.truenas_token
+  token_wo_version = 1
+}
 ```
+
+In the TrueNAS Opsgenie alert service, paste `alertboard_source.truenas.intake_url` as returned. Enter the raw `abs_` token from `var.truenas_token` in **API Key**. TrueNAS appends `/v2/alerts` to the URL and sends `Authorization: GenieKey <key>` itself.
 
 ## Schema
 
 ### Required
 
-- `kind` (String) Program that delivers, `alertmanager` or `uptime_kuma`. A change replaces the source.
+- `kind` (String) Alert format, `alertmanager`, `uptime_kuma` or `opsgenie`. A change replaces the source.
 - `name` (String) Name on the board, 1 to 80 characters without white space at the ends.
 - `token_wo` (String, Sensitive, Write-only) Token that the source delivers with: `abs_` and 43 to 128 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`, at least 16 of them different.
 - `token_wo_version` (Number) Version of the secret, a whole number. A change sends `token_wo` again. The version of the secret in your secret store fits here.
@@ -40,7 +57,7 @@ resource "alertboard_source" "cluster" {
 ### Optional
 
 - `notify` (Boolean) Whether alerts of the source send messages. Default `false`.
-- `stale_after_hours` (Number) Hours after which an alert that is not repeated ends as stale, 1 to 720. Default `24`. Monitors of Uptime Kuma never go stale.
+- `stale_after_hours` (Number) Hours before an Alertmanager alert goes stale without a repeat, 1 to 720. Default `24`. Uptime Kuma monitors and Opsgenie alerts never go stale.
 
 ### Read-Only
 
@@ -65,7 +82,7 @@ The command does the same:
 tofu import alertboard_source.cluster 0199f3a2-7c10-7b3e-9d52-3f6a1c2b4d5e
 ```
 
-The API never returns the current secret, so the first apply after the import replaces it with the configured one. Supply a new secret for this. Alert Board refuses the current one with "The secret is in use".
+Import leaves `token_wo_version` out of state, so the first apply sends `token_wo`. Supply a fresh token before you apply. Alert Board refuses the current one with "The secret is in use".
 
 ## Rotate the secret
 

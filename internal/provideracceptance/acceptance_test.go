@@ -75,7 +75,7 @@ func startIssuer(t *testing.T, api string) string {
 }
 
 const (
-	apiImage      = "ghcr.io/ostendorf-cloud/alert-board-api:0.7.0@sha256:0075596097f6c2f2a637568afe2dd4042d050ff8460b36a87709d26a0c1b301b"
+	apiImage      = "ghcr.io/ostendorf-cloud/alert-board-api:0.8.0@sha256:6a0e076d7eb9cf86e7a733b4eda628aa4fbdc99b4ba3a97ff3a1a0e5bd69f623"
 	postgresImage = "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"
 )
 
@@ -196,7 +196,6 @@ func list(env map[string]string) []string {
 	return out
 }
 
-// person is signed in like a browser.
 type person struct {
 	api          string
 	client       *http.Client
@@ -235,7 +234,6 @@ func signIn(t *testing.T, api string) *person {
 	return p
 }
 
-// visit opens the page of the provider, which sends the browser back to the API and then to landing.
 func (p *person) visit(t *testing.T, page, landing string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, page, nil)
@@ -252,7 +250,6 @@ func (p *person) visit(t *testing.T, page, landing string) {
 	}
 }
 
-// csrf is the value of the cookie that every change repeats in a header.
 func (p *person) csrf(t *testing.T) string {
 	t.Helper()
 	u, err := url.Parse(p.api)

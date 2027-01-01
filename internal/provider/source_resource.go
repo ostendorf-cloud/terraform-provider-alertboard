@@ -33,7 +33,7 @@ type sourceModel struct {
 	CreatedAt       types.String `tfsdk:"created_at"`
 }
 
-// take copies the entry of the server. The version of the secret exists only in OpenTofu.
+// The version of the secret exists only in OpenTofu.
 func (m *sourceModel) take(s client.Source) {
 	m.ID = types.StringValue(s.Id.String())
 	m.Name = types.StringValue(s.Name)
@@ -44,12 +44,10 @@ func (m *sourceModel) take(s client.Source) {
 	m.CreatedAt = timestamp(s.CreatedAt)
 }
 
-// Metadata implements resource.Resource.
 func (r *sourceResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = typeName + "_source"
 }
 
-// Schema implements resource.Resource.
 func (r *sourceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "A system that pushes its alerts to Alert Board.",
@@ -58,9 +56,9 @@ func (r *sourceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"name": schema.StringAttribute{Required: true, Validators: nameRules(), Description: "Name on the board, 1 to 80 characters."},
 			"kind": schema.StringAttribute{
 				Required:      true,
-				Validators:    []validator.String{stringvalidator.OneOf(string(client.Alertmanager), string(client.UptimeKuma))},
+				Validators:    []validator.String{stringvalidator.OneOf(string(client.Alertmanager), string(client.UptimeKuma), string(client.Opsgenie))},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Description:   "Program that delivers, alertmanager or uptime_kuma. A change replaces the source.",
+				Description:   "Alert format, alertmanager, uptime_kuma or opsgenie. A change replaces the source.",
 			},
 			"notify": schema.BoolAttribute{
 				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
@@ -69,7 +67,7 @@ func (r *sourceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"stale_after_hours": schema.Int64Attribute{
 				Optional: true, Computed: true, Default: int64default.StaticInt64(24),
 				Validators:  []validator.Int64{int64validator.Between(1, 720)},
-				Description: "Hours after which an alert that is not repeated ends as stale, 1 to 720. Default 24.",
+				Description: "Hours before an Alertmanager alert goes stale without a repeat, 1 to 720. Default 24. Uptime Kuma monitors and Opsgenie alerts never go stale.",
 			},
 			"token_wo":         secretValue("Token that the source delivers with: abs_ and 43 to 128 characters of A-Z, a-z, 0-9, - and _."),
 			"token_wo_version": secretVersion("token_wo"),
@@ -79,7 +77,6 @@ func (r *sourceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	}
 }
 
-// Create implements resource.Resource.
 func (r *sourceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan, config sourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -100,7 +97,6 @@ func (r *sourceResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-// Read implements resource.Resource.
 func (r *sourceResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state sourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -121,7 +117,6 @@ func (r *sourceResource) Read(ctx context.Context, req resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-// Update implements resource.Resource.
 func (r *sourceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state, config sourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -156,7 +151,6 @@ func (r *sourceResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-// Delete implements resource.Resource.
 func (r *sourceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state sourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)

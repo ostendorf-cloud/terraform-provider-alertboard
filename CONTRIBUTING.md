@@ -4,7 +4,7 @@ Install [mise](https://mise.jdx.dev), review the pins and run `mise trust`, `mis
 
 ## Update the client
 
-`task generate` downloads the [Alert Board 0.7.0 schema](https://github.com/ostendorf-cloud/alert-board/blob/04a82840e6fb92acaa40c5caebe2cae2d426a5ca/api/openapi.yaml), checks its SHA-256 and runs the pinned oapi-codegen on the operations in `oapi-codegen.yaml`. Review the schema and image together before changing the revision and digest in `scripts/generate.sh`. Commit the regenerated client. `task check:provider-generate` compares a temporary copy byte for byte.
+`task generate` downloads the [Alert Board 0.8.0 schema](https://github.com/ostendorf-cloud/alert-board/blob/4cf01878d8a28c6ba828968940c2e51ef33f7d72/api/openapi.yaml), checks its SHA-256 and runs the pinned oapi-codegen on the operations in `oapi-codegen.yaml`. Review the schema and image together before changing the revision and digest in `scripts/generate.sh`. Commit the regenerated client. `task check:provider-generate` compares a temporary copy byte for byte.
 
 ## Test
 

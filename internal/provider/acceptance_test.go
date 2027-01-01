@@ -36,12 +36,10 @@ var factories = map[string]func() (tfprotov6.ProviderServer, error){
 	"alertboard": providerserver.NewProtocol6WithError(alertboard.New("test")()),
 }
 
-// kind is what the tests need to know about one resource.
 type kind struct {
 	name string
 	// secret is the write-only argument.
-	secret string
-	// newSecret makes a value that the server takes.
+	secret    string
 	newSecret func() string
 	// first is a valid configuration without the name and the secret, changes are later ones. Each
 	// differs from the one before in a single argument.
@@ -119,14 +117,11 @@ func entry(t *testing.T, id client.ID, err error) client.ID {
 
 func (k kind) address() string { return "alertboard_" + k.name + ".test" }
 
-// config is one resource named test.
 func (k kind) config(name, fields, secret string, version int) string {
 	return fmt.Sprintf("resource \"alertboard_%s\" \"test\" {\nname = %q\n%s\n%s = %q\n%s_version = %d\n}\n",
 		k.name, name, fields, k.secret, secret, k.secret, version)
 }
 
-// acceptance skips a test without TF_ACC, as terraform-plugin-testing does, and returns a client
-// with the settings of the provider.
 func acceptance(t *testing.T) *client.API {
 	t.Helper()
 	if os.Getenv("TF_ACC") == "" {
@@ -146,7 +141,6 @@ func acceptance(t *testing.T) *client.API {
 	return api
 }
 
-// each runs a test for every resource.
 func each(t *testing.T, run func(t *testing.T, api *client.API, k kind)) {
 	t.Helper()
 	api := acceptance(t)
@@ -166,7 +160,6 @@ func idIn(s *terraform.State, address string) (client.ID, error) {
 	return client.ParseID(r.Primary.ID)
 }
 
-// destroyed checks that the server has none of the resources anymore.
 func destroyed(ctx context.Context, api *client.API) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		for _, k := range kinds {
@@ -190,10 +183,44 @@ func nothingPlanned() resource.ConfigPlanChecks {
 	return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 }
 
-// Create, change of each field, import, deletion outside of OpenTofu and destroy. After every step
-// the framework plans again and fails when that plan is not empty.
 func TestAccLifecycle(t *testing.T) {
 	t.Parallel()
+	t.Run("opsgenie", func(t *testing.T) {
+		t.Parallel()
+		api, k := acceptance(t), kinds[0]
+		address, secret := k.address(), k.newSecret()
+		config := func(name string) string {
+			return k.config(name, `kind = "opsgenie"`, secret, 1)
+		}
+		var id client.ID
+		checkSource := resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr(address, "kind", "opsgenie"),
+			resource.TestMatchResourceAttr(address, "intake_url", regexp.MustCompile(`/v1/intake/opsgenie$`)),
+		)
+		same := func(s *terraform.State) error {
+			return resource.TestCheckResourceAttr(address, "id", id.String())(s)
+		}
+		resource.Test(t, resource.TestCase{
+			ProtoV6ProviderFactories: factories,
+			CheckDestroy:             destroyed(context.WithoutCancel(t.Context()), api),
+			Steps: []resource.TestStep{
+				{
+					Config: config("TrueNAS"), ConfigPlanChecks: planned(address, plancheck.ResourceActionCreate),
+					Check: resource.ComposeAggregateTestCheckFunc(checkSource, func(s *terraform.State) (err error) {
+						id, err = idIn(s, address)
+						return err
+					}),
+				},
+				{RefreshState: true, Check: resource.ComposeAggregateTestCheckFunc(same, checkSource)},
+				{ResourceName: address, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{k.secret + "_version"}},
+				{
+					Config: config("TrueNAS renamed"), ConfigPlanChecks: planned(address, plancheck.ResourceActionUpdate),
+					Check: resource.ComposeAggregateTestCheckFunc(same, resource.TestCheckResourceAttr(address, "name", "TrueNAS renamed")),
+				},
+				{Config: config("TrueNAS renamed"), ConfigPlanChecks: nothingPlanned(), Check: same},
+			},
+		})
+	})
 	each(t, func(t *testing.T, api *client.API, k kind) {
 		secret, name, address := k.newSecret(), "Lifecycle", k.address()
 		var id client.ID
@@ -287,7 +314,6 @@ func TestAccInvalidValues(t *testing.T) {
 const delivery = `{"version":"4","status":"resolved","alerts":[{"status":"resolved","fingerprint":"f1",
 	"labels":{"alertname":"Test"},"annotations":{},"startsAt":"2026-01-01T10:00:00Z","endsAt":"2026-01-01T10:05:00Z"}]}`
 
-// accepts sends a delivery or a ping with the secret and returns the status.
 func accepts(ctx context.Context, k kind, secret string) (int, error) {
 	endpoint, body := os.Getenv("ALERTBOARD_ENDPOINT")+"/v1/pings/"+secret, ""
 	if k.name == "source" {
