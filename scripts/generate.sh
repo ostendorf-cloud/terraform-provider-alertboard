@@ -3,8 +3,8 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-revision=04a82840e6fb92acaa40c5caebe2cae2d426a5ca
-digest=b27b5a2f5169b81e1882f9209bb867b0644c202ef412f1d19f91ee21f206b7b5
+revision=4cf01878d8a28c6ba828968940c2e51ef33f7d72
+digest=65017b532f0fb92cbca99da8c8e6b8ed5338cbad1b404163dffd0f838bdc975d
 curl -fsSL "https://raw.githubusercontent.com/ostendorf-cloud/alert-board/$revision/api/openapi.yaml" -o "$tmp/openapi.yaml"
 printf '%s  %s\n' "$digest" "$tmp/openapi.yaml" | shasum -a 256 -c -
 oapi-codegen -config oapi-codegen.yaml -o "$tmp/client.gen.go" "$tmp/openapi.yaml"
